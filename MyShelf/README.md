@@ -223,6 +223,18 @@ known page count to Finished to watch the total update (e.g. add the 300-page
 
 ---
 
+### Week 13 Manual Testing Results
+
+The following tests were performed using the locally running application:
+
+| Test | Search / Action | Result |
+| :--- | :--- | :--- |
+| Russian search | Мастер и Маргарита | Passed. Results appeared through Open Library. |
+| Korean search | 채식주의자 | Passed. Results appeared successfully. |
+| No-result search | jdlzxcv | Passed. No books found message appeared. |
+| Add to Library | Added a selected book | Passed. Book appeared under Want to Read. |
+| Data persistence | Refreshed the page using F5 | Passed. Added book remained on the shelf. |
+
 ## Dependencies
 
 Only the Vite + React starter dependencies are used. **No UI library, no state
