@@ -1,8 +1,11 @@
 // Shelf.jsx
-// Shows one shelf (a labeled section + a grid of books). Used for all three
-// shelves: "Want to Read", "Currently Reading", and "Finished". Empty shelves
-// show a friendly hint. Each book can be moved to either of the OTHER two
-// shelves via a small inline dropdown — no page reload.
+// Shows one shelf as a realistic wooden cabinet panel. Used for all three
+// shelves in Classic View: "Want to Read", "Currently Reading", and "Finished".
+// Classic View always shows cover cards — there is no spine sub-view.
+//
+// Each shelf is a drag-and-drop target. Books dragged from any shelf land
+// here. The inline MoveMenu dropdown is a keyboard/pointer fallback.
+import { useState } from 'react';
 import BookCard from './BookCard.jsx';
 import { Trash } from './icons.jsx';
 import { SHELF_LABELS } from '../libraryManager.js';
@@ -15,36 +18,70 @@ export default function Shelf({
   onRemove,
   fromShelf,
   otherShelves = [],
+  onDropMove,
 }) {
+  const [dragOver, setDragOver] = useState(false);
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+  };
+  const handleDragEnter = (e) => {
+    e.preventDefault();
+    setDragOver(true);
+  };
+  const handleDragLeave = (e) => {
+    if (!e.currentTarget.contains(e.relatedTarget)) setDragOver(false);
+  };
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setDragOver(false);
+    const bookId = e.dataTransfer.getData('text/plain');
+    if (bookId) onDropMove(bookId, fromShelf);
+  };
+
   return (
-    <section className="shelf" aria-label={title}>
-      <header className="shelf-header">
+    <section
+      className={`shelf cabinet${dragOver ? ' shelf-drag-over' : ''}`}
+      aria-label={title}
+      onDragOver={handleDragOver}
+      onDragEnter={handleDragEnter}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      <header className="shelf-header cabinet-header">
         <h2 className="shelf-title">{title}</h2>
         <span className="shelf-count">{books.length}</span>
       </header>
       {subtitle && <p className="shelf-subtitle">{subtitle}</p>}
 
-      {books.length === 0 ? (
-        <p className="shelf-empty">No books here yet.</p>
-      ) : (
-        <div className="book-grid">
-          {books.map((book) => (
-            <BookCard
-              key={book.id}
-              book={book}
-              footer={
-                <MoveMenu
+      <div className="cabinet-interior">
+        {books.length === 0 ? (
+          <p className="shelf-empty">No books here yet.</p>
+        ) : (
+          <div className="cabinet-cover-area">
+            <div className="book-grid">
+              {books.map((book) => (
+                <BookCard
+                  key={book.id}
                   book={book}
-                  fromShelf={fromShelf}
-                  otherShelves={otherShelves}
-                  onMove={onMove}
-                  onRemove={onRemove}
+                  draggable
+                  footer={
+                    <MoveMenu
+                      book={book}
+                      fromShelf={fromShelf}
+                      otherShelves={otherShelves}
+                      onMove={onMove}
+                      onRemove={onRemove}
+                    />
+                  }
                 />
-              }
-            />
-          ))}
-        </div>
-      )}
+              ))}
+            </div>
+            <div className="cabinet-board" aria-hidden="true" />
+          </div>
+        )}
+      </div>
     </section>
   );
 }
@@ -63,8 +100,6 @@ function MoveMenu({ book, fromShelf, otherShelves, onMove, onRemove }) {
           value={fromShelf}
           onChange={(e) => {
             const next = e.target.value;
-            // Reset back to the current shelf visually after acting, so the
-            // menu always reads as the book's actual shelf.
             e.target.value = fromShelf;
             if (next === '__remove') {
               onRemove(book);

@@ -3,11 +3,15 @@
 //   - library: the user's saved books (persisted to localStorage)
 //   - results: the current search results
 //   - loading / error / source: search status
+//   - appMode: 'classic' | 'library'  (which shelf layout to show; persisted)
+//   - theme: 'serious' | 'whimsical'  (colour theme; persisted)
+//   - milestoneBanner: null | number  (page total to celebrate, or null)
 // Everything else is derived from these.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import SearchBar from './components/SearchBar.jsx';
 import BookCard from './components/BookCard.jsx';
 import Shelf from './components/Shelf.jsx';
+import LibraryShelves from './components/LibraryShelves.jsx';
 import {
   searchBooks,
   setDemoMode,
@@ -24,7 +28,34 @@ import {
   finishedPageTotal,
   sampleLibrary,
 } from './libraryManager.js';
+import {
+  milestoneLevel,
+  shouldCelebrate,
+  loadCelebratedLevel,
+  saveCelebratedLevel,
+} from './milestones.js';
 import './App.css';
+
+const APP_MODE_KEY = 'myshelf:appMode:v1';
+const THEME_KEY = 'myshelf:theme:v1';
+
+function loadAppMode() {
+  try {
+    const v = localStorage.getItem(APP_MODE_KEY);
+    return v === 'classic' ? 'classic' : 'library';
+  } catch {
+    return 'library';
+  }
+}
+
+function loadTheme() {
+  try {
+    const v = localStorage.getItem(THEME_KEY);
+    return v === 'whimsical' ? 'whimsical' : 'serious';
+  } catch {
+    return 'serious';
+  }
+}
 
 export default function App() {
   const [library, setLibrary] = useState(() => loadLibrary());
@@ -35,6 +66,24 @@ export default function App() {
   const [lastQuery, setLastQuery] = useState('');
   const [demoOn, setDemoOn] = useState(false);
   const [failOn, setFailOn] = useState(false);
+  const [appMode, setAppMode] = useState(() => loadAppMode());
+  const [theme, setTheme] = useState(() => loadTheme());
+  const [milestoneBanner, setMilestoneBanner] = useState(null);
+  // celebratedLevel is kept in a ref; it drives localStorage but does not need
+  // to trigger re-renders itself.
+  const celebratedLevelRef = useRef(loadCelebratedLevel());
+  const bannerTimerRef = useRef(null);
+
+  // Apply the data-theme attribute to the root element whenever theme changes.
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try { localStorage.setItem(THEME_KEY, theme); } catch { /* ignore */ }
+  }, [theme]);
+
+  // Persist appMode.
+  useEffect(() => {
+    try { localStorage.setItem(APP_MODE_KEY, appMode); } catch { /* ignore */ }
+  }, [appMode]);
 
   // Persist the library whenever it changes. This is the ONLY place we write
   // to localStorage, so we always save the validated, canonical list.
@@ -64,6 +113,26 @@ export default function App() {
   );
   const finishedTotal = useMemo(() => finishedPageTotal(library), [library]);
 
+  const nextMilestone = useMemo(() => {
+    const level = milestoneLevel(finishedTotal);
+    const next = (level + 1) * 200;
+    return next - finishedTotal;
+  }, [finishedTotal]);
+
+  // Show a celebration banner when the milestone level increases.
+  // We keep the celebrated level in a ref to avoid stale-closure issues.
+  function checkMilestone(newTotal) {
+    const level = milestoneLevel(newTotal);
+    if (shouldCelebrate(level, celebratedLevelRef.current)) {
+      celebratedLevelRef.current = level;
+      saveCelebratedLevel(level);
+      setMilestoneBanner(level * 200);
+      // Auto-dismiss after 6 seconds.
+      clearTimeout(bannerTimerRef.current);
+      bannerTimerRef.current = setTimeout(() => setMilestoneBanner(null), 6000);
+    }
+  }
+
   // Run a search. Catches every error from bookSearch.js and turns it into a
   // user-visible message. Never silently pretends success.
   async function handleSearch(query) {
@@ -77,7 +146,6 @@ export default function App() {
       setResults(books);
       setSource(src);
     } catch (err) {
-      // err.kind tells us which message to show; fall back to a generic one.
       const message =
         (err && err.message) ||
         'The search could not be completed. Please try again.';
@@ -91,22 +159,63 @@ export default function App() {
     setLibrary((prev) => addBook(prev, book, SHELVES.WANT));
   }
   function handleRemove(book) {
-    setLibrary((prev) => removeBook(prev, book.id));
+    // No celebration after removing a book; just update celebrated level
+    // silently if needed so we don't fire on a subsequent re-add.
+    setLibrary((prev) => {
+      const next = removeBook(prev, book.id);
+      return next;
+    });
   }
   function handleMove(book, toShelf) {
-    setLibrary((prev) => moveBook(prev, book.id, toShelf));
+    setLibrary((prev) => {
+      const next = moveBook(prev, book.id, toShelf);
+      if (toShelf === SHELVES.FINISHED) {
+        checkMilestone(finishedPageTotal(next));
+      }
+      return next;
+    });
+  }
+  function handleDropMove(bookId, toShelf) {
+    setLibrary((prev) => {
+      const next = moveBook(prev, bookId, toShelf);
+      if (toShelf === SHELVES.FINISHED) {
+        checkMilestone(finishedPageTotal(next));
+      }
+      return next;
+    });
   }
 
   function handleLoadSample() {
-    // Loads a finished library totaling exactly 500 pages so the S2-AC2
-    // metric update (500 -> 800) can be demonstrated. Replaces the library.
-    setLibrary(sampleLibrary());
+    // Replace the library with the 500-page sample. Set celebrated level
+    // silently to match, so the sample load never fires a banner.
+    const sample = sampleLibrary();
+    const total = finishedPageTotal(sample);
+    const level = milestoneLevel(total);
+    celebratedLevelRef.current = level;
+    saveCelebratedLevel(level);
+    setLibrary(sample);
   }
+
   function handleClearLibrary() {
     if (window.confirm('Remove all books from your library? This cannot be undone.')) {
+      celebratedLevelRef.current = 0;
+      saveCelebratedLevel(0);
+      setMilestoneBanner(null);
+      clearTimeout(bannerTimerRef.current);
       setLibrary([]);
     }
   }
+
+  function dismissBanner() {
+    clearTimeout(bannerTimerRef.current);
+    setMilestoneBanner(null);
+  }
+
+  const shelfProps = {
+    onMove: handleMove,
+    onRemove: handleRemove,
+    onDropMove: handleDropMove,
+  };
 
   return (
     <div className="app">
@@ -120,6 +229,42 @@ export default function App() {
         </div>
 
         <div className="header-controls">
+          <div className="app-mode-toggle" role="group" aria-label="Display mode">
+            <button
+              type="button"
+              className={appMode === 'classic' ? 'active' : ''}
+              onClick={() => setAppMode('classic')}
+            >
+              Classic View
+            </button>
+            <button
+              type="button"
+              className={appMode === 'library' ? 'active' : ''}
+              onClick={() => setAppMode('library')}
+            >
+              Library Shelves View
+            </button>
+          </div>
+
+          <div className="theme-toggle" role="group" aria-label="Colour theme">
+            <button
+              type="button"
+              className={theme === 'serious' ? 'active' : ''}
+              onClick={() => setTheme('serious')}
+              title="Serious: warm paper and wooden shelf"
+            >
+              Serious
+            </button>
+            <button
+              type="button"
+              className={theme === 'whimsical' ? 'active' : ''}
+              onClick={() => setTheme('whimsical')}
+              title="Whimsical: pastel pastels and bright accents"
+            >
+              Whimsical
+            </button>
+          </div>
+
           <label className="toggle" title="Use fixed sample data instead of calling any API">
             <input
               type="checkbox"
@@ -150,12 +295,23 @@ export default function App() {
             )}
             {!loading && error && (
               <div className="status error" role="alert">
-                <strong>The search could not be completed.</strong>
-                <span>{error.message}</span>
+                <div className="error-content">
+                  <strong>The search could not be completed.</strong>
+                  <span>{error.message}</span>
+                </div>
+                {lastQuery && (
+                  <button
+                    type="button"
+                    className="btn-retry"
+                    onClick={() => handleSearch(lastQuery)}
+                  >
+                    Try Again
+                  </button>
+                )}
               </div>
             )}
             {!loading && !error && results.length === 0 && lastQuery && (
-              <p className="status empty">No books found for “{lastQuery}”.</p>
+              <p className="status empty">No books found for &ldquo;{lastQuery}&rdquo;.</p>
             )}
           </div>
 
@@ -185,6 +341,8 @@ export default function App() {
               pages represented by finished books
               <br />
               <small>(not pages actually read)</small>
+              <br />
+              <small className="metric-next">{nextMilestone.toLocaleString()} pages to your next milestone</small>
             </span>
           </div>
           <div className="metric-actions">
@@ -197,37 +355,60 @@ export default function App() {
           </div>
         </section>
 
-        <section className="shelves" aria-label="Your shelves">
-          <Shelf
-            title="Want to Read"
-            books={wantBooks}
-            fromShelf={SHELVES.WANT}
-            otherShelves={[SHELVES.READING, SHELVES.FINISHED]}
-            onMove={handleMove}
-            onRemove={handleRemove}
+        {milestoneBanner !== null && (
+          <div className="milestone-banner" role="status" aria-live="polite">
+            <span className="milestone-text">
+              🎉 {milestoneBanner.toLocaleString()} pages finished!
+            </span>
+            <button
+              type="button"
+              className="milestone-dismiss"
+              onClick={dismissBanner}
+              aria-label="Dismiss milestone banner"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        {appMode === 'classic' ? (
+          <section className="shelves" aria-label="Your shelves">
+            <Shelf
+              title="Want to Read"
+              books={wantBooks}
+              fromShelf={SHELVES.WANT}
+              otherShelves={[SHELVES.READING, SHELVES.FINISHED]}
+              {...shelfProps}
+            />
+            <Shelf
+              title="Currently Reading"
+              books={readingBooks}
+              fromShelf={SHELVES.READING}
+              otherShelves={[SHELVES.WANT, SHELVES.FINISHED]}
+              {...shelfProps}
+            />
+            <Shelf
+              title="Finished"
+              subtitle={`Total: ${finishedTotal.toLocaleString()} pages (known page counts only)`}
+              books={finishedBooks}
+              fromShelf={SHELVES.FINISHED}
+              otherShelves={[SHELVES.WANT, SHELVES.READING]}
+              {...shelfProps}
+            />
+          </section>
+        ) : (
+          <LibraryShelves
+            wantBooks={wantBooks}
+            readingBooks={readingBooks}
+            finishedBooks={finishedBooks}
+            finishedTotal={finishedTotal}
+            {...shelfProps}
           />
-          <Shelf
-            title="Currently Reading"
-            books={readingBooks}
-            fromShelf={SHELVES.READING}
-            otherShelves={[SHELVES.WANT, SHELVES.FINISHED]}
-            onMove={handleMove}
-            onRemove={handleRemove}
-          />
-          <Shelf
-            title="Finished"
-            subtitle={`Total: ${finishedTotal.toLocaleString()} pages (known page counts only)`}
-            books={finishedBooks}
-            fromShelf={SHELVES.FINISHED}
-            otherShelves={[SHELVES.WANT, SHELVES.READING]}
-            onMove={handleMove}
-            onRemove={handleRemove}
-          />
-        </section>
+        )}
       </main>
 
       <footer className="app-footer">
-        <p>MyShelf — a software engineering demo. Book data from Google Books & Open Library.</p>
+        <p>MyShelf — a software engineering demo. Book data from Google Books &amp; Open Library.</p>
       </footer>
     </div>
   );
