@@ -342,7 +342,7 @@ export default function App() {
               <br />
               <small>(not pages actually read)</small>
               <br />
-              <small className="metric-next">{nextMilestone.toLocaleString()} pages to your next milestone</small>
+              <small className="metric-next">{nextMilestone.toLocaleString()} {nextMilestone === 1 ? 'page' : 'pages'} to your next milestone</small>
             </span>
           </div>
           <div className="metric-actions">

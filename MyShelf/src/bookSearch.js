@@ -232,7 +232,7 @@ function demoSearch(query) {
       id: 'demo:little-women',
       title: 'Little Women',
       author: 'Louisa May Alcott',
-      coverImage: 'https://covers.openlibrary.org/b/id/8231856-L.jpg',
+      coverImage: '', // no cover: UI shows a placeholder
       pageCount: 300,
       source: 'demo',
     },
