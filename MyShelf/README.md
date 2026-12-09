@@ -234,57 +234,25 @@ The following tests were performed using the locally running application:
 | No-result search | jdlzxcv | Passed. No books found message appeared. |
 | Add to Library | Added a selected book | Passed. Book appeared under Want to Read. |
 | Data persistence | Refreshed the page using F5 | Passed. Added book remained on the shelf. |
+---
+## Week 14 – Testing Results
+
+Full step-by-step results with screenshots: `MyShelf/evidence/Week14_Test_Record.docx` (screenshots also in `week_14_test_final.pdf`). Tested by Nilufar on commit c2fb69c, 6-7 Dec 2026.
+
+| Area | Checks | Result |
+| :--- | :--- | :--- |
+| Milestones | M1-M12 | Passed |
+| Themes | T1-T5 | Passed |
+| Views and moving books | V1-V6 | Passed |
+| Regression (search, errors, persistence, mobile width) | R1-R8 | Passed; R5 found bug B1 (wrong Demo mode cover), fixed in commit 6e03a3a |
+
+Findings: F1 (late celebration for old saved data) is open; F2 ("1 pages") is fixed in 6e03a3a; F3 (one move jumps two milestones, only the higher banner shows) is by design.
 
 ## Dependencies
 
 Only the Vite + React starter dependencies are used. **No UI library, no state
 library, no router, no icon library.** See `package.json`.
 
----
-## Week 14 – Testing Results
-
-### 1. Milestone Testing
-
-| Test ID | Test Description | Expected Result | Actual Result | Status |
-|---|---|---|---|---|
-| M1 | Below 200 pages | No celebration banner appears. | As expected. | PASS |
-| M2 | Reach 200 pages | Celebration banner appears once. | As expected. | PASS |
-| M3 | Reach 400 pages | Celebration banner appears again. | As expected. | PASS |
-| M4 | Reload after celebration | No repeated celebration appears. | As expected. | PASS |
-| M5 | Load 500-page sample | No celebration banner appears. | As expected. | PASS |
-| M6 | Remove books or move them back | No new celebration appears. | As expected. | PASS |
-| M7 | Clear library | The first crossing of 200 pages triggers celebration again. | As expected. | PASS |
-| M8 | Next milestone calculation | Remaining pages are calculated correctly. | As expected. | PASS |
-
-### 2. Theme Testing
-
-| Test ID | Test Description | Expected Result | Actual Result | Status |
-|---|---|---|---|---|
-| T1 | Whimsical theme | Background, header, cards, banners, and shelves change in both views. | As expected. | PASS |
-| T2 | Serious theme | Original Serious appearance is restored. | As expected. | PASS |
-| T3 | Theme persistence | Selected theme remains after page reload. | As expected. | PASS |
-
-### 3. View Testing
-
-| Test ID | Test Description | Expected Result | Actual Result | Status |
-|---|---|---|---|---|
-| V1 | Library Shelves view | Want to Read shows covers; Currently Reading and Finished show standing spines. | As expected. | PASS |
-| V2 | Book spine wrapping | Spines wrap correctly when many books are present. | As expected. | PASS |
-| V3 | Classic view | Book covers are displayed only. | As expected. | PASS |
-| V4 | View persistence | Selected view remains after page reload. | As expected. | PASS |
-| V5 | Drag-and-drop | Books can be moved between shelves using drag-and-drop. | As expected. | PASS |
-| V6 | Move menu | Books can be moved using the move menu. | As expected. | PASS |
-
-### 4. Regression Testing
-
-| Test ID | Test Description | Expected Result | Actual Result | Status |
-|---|---|---|---|---|
-| R1 | Russian book search | Relevant Russian book results are displayed. | As expected. | PASS |
-| R2 | Korean book search | Relevant Korean book results are displayed. | As expected. | PASS |
-| R3 | No-match search | Appropriate no-results message appears. | As expected. | PASS |
-| R4 | API-failure toggle | Application displays an appropriate API error state. | As expected. | PASS |
-| R5 | Demo mode | Demo mode works correctly. | As expected. | PASS |
-| R6 | Book without page count | Missing page information does not incorrectly increase the finished-page counter. | As expected, if verified with a book missing its page count. | PASS / NOT
 ---
 ## License
 
